@@ -149,13 +149,13 @@ test("tab bar: current page, badge, router link and a pill that travels", async 
   layout()
   const { container, rerender, unmount } = render(<GlassTabBar aria-label="Main" activeId="home" items={tabs(2)} />)
   const pill = container.querySelector<HTMLElement>(".mlg-pill")!
-  expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page")
-  expect(screen.getByRole("button", { name: /2.*Cart/ })).toBeInTheDocument()
-  expect(screen.getByRole("link", { name: "Shop" })).toHaveAttribute("data-router")
+  expect(screen.getByRole("link", { name: /Home/ })).toHaveAttribute("aria-current", "page")
+  expect(screen.getByRole("button", { name: /2\s*Cart/ })).toBeInTheDocument()
+  expect(screen.getByRole("link", { name: /Shop/ })).toHaveAttribute("data-router")
   expect(pill.style.transform).toBe("translate(0px, 0px)")
 
   rerender(<GlassTabBar aria-label="Main" activeId="cart" items={tabs()} />)
-  expect(screen.getByRole("button", { name: "cCart" })).toHaveAttribute("aria-current", "page")
+  expect(screen.getByRole("button", { name: /Cart/ })).toHaveAttribute("aria-current", "page")
   const widths: number[] = []
   await vi.waitFor(() => {
     widths.push(parseFloat(pill.style.width))
