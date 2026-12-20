@@ -1,4 +1,8 @@
-import { GLOW, GLOW_SMALL, LIGHT } from "./vendor/liquid-glass/engine"
+import { driveWith } from "./spring"
+import { GLOW, GLOW_SMALL, LIGHT, getGlassEngine } from "./vendor/liquid-glass/engine"
+
+/** Lets the engine run the components' own movements. */
+export const connectMotion = () => driveWith((step) => getGlassEngine()?.drive(step))
 
 /**
  * The engine lights a pressed button so strongly that a dark accent turns pastel and a white label

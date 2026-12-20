@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import {
   GlassAccountNav, GlassButton, GlassCard, GlassCartBar, GlassCheckoutDock, GlassMenu, GlassSearch, GlassStepper, GlassTabBar, LiquidGlassProvider,
 } from "../src"
+import { animate, driveWith } from "../src/spring"
 
 vi.mock("../src/vendor/liquid-glass/glass-layer", () => ({
   GlassLayer: ({ material, live }: { material: string; live?: boolean }) => <i data-testid="glass" data-material={material} data-live={live || undefined} />,
@@ -335,4 +336,26 @@ test("search: a keyboard that opens later brings the panel into view, and scroll
   fireEvent.scroll(window)
   expect(room()).toBe("238px")
   Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView")
+})
+
+test("motion: the engine runs the steps, and the page's own frames take over when it stops", () => {
+  let frames: (() => void)[] = []
+  vi.stubGlobal("requestAnimationFrame", (f: () => void) => frames.push(f))
+  vi.stubGlobal("cancelAnimationFrame", () => {})
+  const frame = () => { const due = frames; frames = []; due.forEach((f) => f()) }
+  let engineStep: (() => boolean) | undefined
+  const release = vi.fn()
+  driveWith((step) => { engineStep = step; return release })
+  let steps = 0
+  animate(() => ++steps < 4)
+  engineStep!(); frame()
+  engineStep!(); frame()
+  expect(steps).toBe(2) // never twice on one frame
+  frame() // the engine has gone
+  frame()
+  expect(steps).toBe(4)
+  expect(release).toHaveBeenCalled()
+  expect(engineStep!()).toBe(false)
+  expect(steps).toBe(4)
+  driveWith(() => undefined)
 })

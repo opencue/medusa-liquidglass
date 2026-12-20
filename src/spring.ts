@@ -12,6 +12,42 @@ export function step(edge: Edge, to: number, { stiffness, damping }: Spring, sec
   }
 }
 export const settled = (edge: Edge, to: number) => Math.abs(edge.at - to) < 0.3 && Math.abs(edge.speed) < 4
+type Drive = (step: () => boolean) => (() => void) | undefined
+let engineDrive: Drive = () => undefined
+/** Called once the engine has loaded: from then on it runs the steps at the start of its own frame. */
+export const driveWith = (drive: Drive) => void (engineDrive = drive)
+
+/**
+ * Calls `step` on every frame until it returns false. The engine runs it, so that the glass is drawn
+ * at the size it was just given: with a frame of our own it would trail one frame behind its box.
+ * Frames the engine leaves out (not loaded, no WebGL, context lost) are run here.
+ */
+export function animate(step: () => boolean) {
+  let frame = 0
+  let done = false
+  const stop = () => {
+    done = true
+    cancelAnimationFrame(frame)
+    release?.()
+  }
+  const run = () => {
+    if (!done && !step()) stop()
+    return !done
+  }
+  let driven = false
+  const release = engineDrive(() => {
+    driven = true
+    return run()
+  })
+  driven = !!release // give it its first frame
+  const watch = () => {
+    if (!driven) run()
+    driven = false
+    if (!done) frame = requestAnimationFrame(watch)
+  }
+  frame = requestAnimationFrame(watch)
+  return stop
+}
 /** Seconds between two frames, capped so that a hidden tab does not leap. */
 export const elapsed = (now: number, last: number) => Math.min(0.064, Math.max(0, (now - last) / 1000))
 export const prefersStill = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
@@ -47,7 +83,7 @@ export function useGrow(
   useBrowserLayoutEffect(() => {
     const el = host.current
     if (!el) return
-    let frame = 0
+    let stop: (() => void) | null = null
     let last = 0
     const now = (size.current ??= { width: { at: restWidth ?? 0, speed: 0 }, height: { at: restHeight, speed: 0 } })
     const target = () => {
@@ -61,32 +97,36 @@ export function useGrow(
     }
     const finish = () => {
       const to = target()
-      frame = 0
+      stop = null
       now.width = { at: to.width, speed: 0 }
       now.height = { at: to.height, speed: 0 }
       draw()
       setMoving(false)
       if (!open) closed.current?.()
     }
-    const tick = (time: number) => {
+    const tick = () => {
       const to = target()
+      const time = performance.now()
       const dt = elapsed(time, last)
       last = time
       if (restWidth !== undefined) step(now.width, to.width, open ? WIDE : CLOSE, dt)
       step(now.height, to.height, open ? TALL : CLOSE, dt)
-      if ((restWidth === undefined || settled(now.width, to.width)) && settled(now.height, to.height)) return finish()
+      if ((restWidth === undefined || settled(now.width, to.width)) && settled(now.height, to.height)) {
+        finish()
+        return false
+      }
       draw()
-      frame = requestAnimationFrame(tick)
+      return true
     }
     const go = () => {
-      if (frame) return
+      if (stop) return
       const to = target()
       // (Also when it is reversed before its first frame: `finish` ends the movement.)
       if ((restWidth === undefined || now.width.at === to.width) && now.height.at === to.height) return finish()
       if (prefersStill()) return finish()
       last = performance.now()
       setMoving(true)
-      frame = requestAnimationFrame(tick)
+      stop = animate(tick)
     }
     const view = window.visualViewport
     const room = () => Math.floor((view ? view.offsetTop + view.height : window.innerHeight) - el.getBoundingClientRect().top - MARGIN)
@@ -109,7 +149,7 @@ export function useGrow(
     const observer = typeof ResizeObserver === "undefined" || !open ? null : new ResizeObserver(go)
     if (content.current) observer?.observe(content.current)
     return () => {
-      cancelAnimationFrame(frame)
+      stop?.()
       observer?.disconnect()
       view?.removeEventListener("resize", resized)
       view?.removeEventListener("scroll", fit)

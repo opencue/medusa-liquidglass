@@ -60,8 +60,9 @@ const Nothing = () => null
 const drawable = () => typeof CanvasRenderingContext2D === "undefined" || "roundRect" in CanvasRenderingContext2D.prototype
 const load = async <M,>(part: Promise<M>): Promise<M> => {
   if (!drawable()) throw new Error("no roundRect")
-  const [module, { calmPressLight }] = await Promise.all([part, import("./tune")])
+  const [module, { calmPressLight, connectMotion }] = await Promise.all([part, import("./tune")])
   calmPressLight()
+  connectMotion()
   return module
 }
 const Layer = lazy(() =>

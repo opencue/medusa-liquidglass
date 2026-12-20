@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type CSSProperties } from "react"
 import { GlassSheet, LiquidGlassLayer, cx } from "../glass"
-import { elapsed, prefersStill, settled, step, useBrowserLayoutEffect, type Edge } from "../spring"
+import { animate, elapsed, prefersStill, settled, step, useBrowserLayoutEffect, type Edge } from "../spring"
 
 export type GlassTravelPillProps = {
   /** Change it when another item becomes active; `null` hides the pill. */
@@ -54,7 +54,7 @@ export function GlassTravelPill({
     const pill = ref.current
     const parent = pill?.parentElement
     if (!pill || !parent) return
-    let frame = 0
+    let stop: (() => void) | null = null
 
     // offset* and not getBoundingClientRect: the bar itself may be scaled.
     const measure = (): Box | null => {
@@ -75,7 +75,7 @@ export function GlassTravelPill({
       pill.dispatchEvent(new Event("glass-measure"))
     }
     const jump = () => {
-      frame = 0
+      stop = null
       const box = measure()
       placed.current = !!box
       if (!box) {
@@ -91,7 +91,8 @@ export function GlassTravelPill({
       const { left, right } = edges.current
       const forward = box.left >= left.at
       let last = performance.now()
-      const tick = (now: number) => {
+      const tick = () => {
+        const now = performance.now()
         const dt = elapsed(now, last)
         last = now
         step(left, box.left, forward ? TRAIL : LEAD, dt)
@@ -100,23 +101,23 @@ export function GlassTravelPill({
         if (still) {
           jump()
           setTravelling(false)
-          return
+          return false
         }
         draw(box)
-        frame = requestAnimationFrame(tick)
+        return true
       }
       setTravelling(true)
-      frame = requestAnimationFrame(tick)
+      stop = animate(tick)
     }
 
     if (placed.current && !prefersStill()) travel()
     else jump()
 
     // A resize (rotation, a font that loads) moves the items: follow at once, unless on the way.
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => { if (!frame) jump() })
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => { if (!stop) jump() })
     observer?.observe(parent)
     return () => {
-      cancelAnimationFrame(frame)
+      stop?.()
       observer?.disconnect()
       setTravelling(false)
     }
