@@ -311,3 +311,24 @@ test("search: the panel is never taller than the room above the keyboard", () =>
   expect(container.querySelector<HTMLElement>(".mlg-search__glass")!.style.getPropertyValue("--mlg-room")).toBe("88px")
   expect(container.querySelector(".mlg-search")).toHaveAttribute("data-open")
 })
+
+test("search: a keyboard that opens later brings the panel into view, and scrolling measures again", () => {
+  const view = Object.assign(new EventTarget(), { offsetTop: 0, height: 800 })
+  let top = 240
+  vi.stubGlobal("visualViewport", view)
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(() => ({ top }) as DOMRect)
+  const reveal = vi.fn(() => { top = 0 })
+  HTMLElement.prototype.scrollIntoView = reveal
+  const { container } = render(<GlassSearch label="Search" clearLabel="Clear" value="fe" onValueChange={() => {}}><a href="/fern">Fern</a></GlassSearch>)
+  const room = () => container.querySelector<HTMLElement>(".mlg-search__glass")!.style.getPropertyValue("--mlg-room")
+  expect(room()).toBe("548px")
+  expect(reveal).not.toHaveBeenCalled()
+  view.height = 300
+  view.dispatchEvent(new Event("resize"))
+  expect(reveal).toHaveBeenCalledOnce()
+  expect(room()).toBe("288px")
+  top = 50
+  fireEvent.scroll(window)
+  expect(room()).toBe("238px")
+  Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView")
+})
