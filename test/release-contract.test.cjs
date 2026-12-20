@@ -10,7 +10,7 @@ const pkg = require(path.join(root, "package.json"));
 const workflowPath = path.join(root, ".github", "workflows", "release.yml");
 
 test("package metadata identifies the canonical liquid glass repository", () => {
-  assert.equal(pkg.version, "0.1.0");
+  assert.equal(pkg.version, require(path.join(root, "package-lock.json")).version);
   assert.equal(
     pkg.repository.url,
     "git+https://github.com/opencue/medusa-liquidglass.git",
