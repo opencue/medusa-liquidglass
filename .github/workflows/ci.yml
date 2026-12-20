@@ -29,3 +29,21 @@ jobs:
           node-version: 22
       - run: if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
       - run: ${{ matrix.run }}
+
+  demo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
+      - run: npm run build && npm pack
+      - run: npx vite build playground --base ./ --outDir ../demo
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-and-demo
+          path: |
+            demo
+            *.tgz
+            package-lock.json
