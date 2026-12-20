@@ -1,7 +1,7 @@
 {
   "name": "medusa-liquidglass",
-  "version": "0.1.0",
-  "description": "Liquid glass effects for the mobile cart, checkout, account and navigation of Medusa storefronts. React 19, no Tailwind needed.",
+  "version": "0.2.0",
+  "description": "Liquid glass effects for the mobile cart, checkout, menu, search, account and navigation of Medusa storefronts. React 19, no Tailwind needed.",
   "keywords": [
     "medusa",
     "medusajs",

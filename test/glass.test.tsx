@@ -4,11 +4,12 @@ import { hydrateRoot } from "react-dom/client"
 import { renderToString } from "react-dom/server"
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import {
-  GlassAccountNav, GlassButton, GlassCard, GlassCartBar, GlassCheckoutDock, GlassTabBar, LiquidGlassProvider,
+  GlassAccountNav, GlassButton, GlassCard, GlassCartBar, GlassCheckoutDock, GlassMenu, GlassSearch, GlassStepper, GlassTabBar, LiquidGlassProvider,
 } from "../src"
+import { animate, driveWith } from "../src/spring"
 
 vi.mock("../src/vendor/liquid-glass/glass-layer", () => ({
-  GlassLayer: ({ material }: { material: string }) => <i data-testid="glass" data-material={material} />,
+  GlassLayer: ({ material, live }: { material: string; live?: boolean }) => <i data-testid="glass" data-material={material} data-live={live || undefined} />,
 }))
 vi.mock("../src/vendor/liquid-glass/glass-lens", () => ({ GlassLens: () => <i data-testid="lens" /> }))
 
@@ -191,4 +192,170 @@ test("reduced motion: the pill jumps", () => {
   const { container, rerender } = render(<GlassTabBar aria-label="Main" activeId="home" items={tabs()} />)
   rerender(<GlassTabBar aria-label="Main" activeId="shop" items={tabs()} />)
   expect(container.querySelector<HTMLElement>(".mlg-pill")!.style.transform).toBe("translate(100px, 0px)")
+})
+
+test("menu: opens, closes on Escape with focus back on its button, and on an outside press", async () => {
+  setMedia(MOBILE, "(prefers-reduced-motion: reduce)")
+  const onClick = vi.fn()
+  render(<><button>Elsewhere</button><GlassMenu label="Menu" activeId="shop" items={[
+    { id: "shop", label: "Shop", render: (props, children) => <a href="/shop" data-router {...props}>{children}</a> },
+    { id: "out", label: "Log out", onClick },
+  ]} /></>)
+  const button = screen.getByRole("button", { name: "Menu" })
+  expect(button).toHaveAttribute("aria-expanded", "false")
+  expect(screen.queryByRole("link")).toBeNull()
+  fireEvent.click(button)
+  expect(button).toHaveAttribute("aria-expanded", "true")
+  expect(screen.getByRole("link", { name: "Shop" })).toHaveAttribute("aria-current", "page")
+  fireEvent.keyDown(document, { key: "Escape" })
+  expect(button).toHaveFocus()
+  expect(screen.queryByRole("link")).toBeNull()
+  fireEvent.click(button)
+  fireEvent.pointerDown(screen.getByText("Elsewhere"))
+  expect(button).toHaveAttribute("aria-expanded", "false")
+  fireEvent.click(button)
+  fireEvent.click(screen.getByRole("button", { name: "Log out" }))
+  expect(onClick).toHaveBeenCalledOnce()
+  expect(screen.queryByRole("link")).toBeNull()
+})
+
+test("menu: an animated close also ends without its items", async () => {
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(200)
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(260)
+  const { container } = render(<GlassMenu label="Menu" items={[{ id: "a", label: "Shop", href: "/shop" }]} />)
+  const glass = container.querySelector<HTMLElement>(".mlg-menu__glass")!
+  fireEvent.click(screen.getByRole("button", { name: "Menu" }))
+  await vi.waitFor(() => expect([glass.style.width, glass.style.height]).toEqual(["260px", "200px"]), { timeout: 3000 })
+  fireEvent.click(screen.getByRole("button", { name: "Menu" }))
+  await vi.waitFor(() => expect(screen.queryByText("Shop")).toBeNull(), { timeout: 3000 })
+  expect([glass.style.width, glass.style.height]).toEqual(["48px", "48px"])
+})
+
+test("search: typing, clearing, submitting and results", () => {
+  setMedia(MOBILE, "(prefers-reduced-motion: reduce)")
+  const onSearch = vi.fn()
+  function Search() {
+    const [value, setValue] = useState("")
+    return <GlassSearch label="Search" clearLabel="Clear" name="q" value={value} onValueChange={setValue} onSearch={onSearch}>{value && <a href="/fern">Fern</a>}</GlassSearch>
+  }
+  render(<Search />)
+  const field = screen.getByRole("textbox", { name: "Search" })
+  expect(field).toHaveAttribute("name", "q")
+  expect(screen.queryByRole("button", { name: "Clear" })).toBeNull()
+  fireEvent.change(field, { target: { value: "fern" } })
+  expect(screen.getByRole("link", { name: "Fern" })).toBeInTheDocument()
+  fireEvent.submit(screen.getByRole("search"))
+  expect(onSearch).toHaveBeenCalledWith("fern")
+  fireEvent.click(screen.getByRole("button", { name: "Clear" }))
+  expect(field).toHaveValue("")
+  expect(field).toHaveFocus()
+  expect(screen.queryByRole("link")).toBeNull()
+})
+
+test("stepper stays within its limits", () => {
+  function Quantity() {
+    const [value, setValue] = useState(1)
+    return <GlassStepper label="Quantity" decreaseLabel="Less" increaseLabel="More" value={value} onValueChange={setValue} max={2} />
+  }
+  render(<Quantity />)
+  expect(screen.getByRole("button", { name: "Less" })).toBeDisabled()
+  fireEvent.click(screen.getByRole("button", { name: "More" }))
+  expect(screen.getByRole("group", { name: "Quantity" })).toHaveTextContent("2")
+  expect(screen.getByRole("button", { name: "More" })).toBeDisabled()
+})
+
+test("menu: closed again before its first frame, it comes to rest", async () => {
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(200)
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(260)
+  render(<GlassMenu label="Menu" items={[{ id: "a", label: "Shop", href: "/shop" }]} />)
+  const glass = await screen.findByTestId("glass")
+  vi.stubGlobal("requestAnimationFrame", () => 1)
+  vi.stubGlobal("cancelAnimationFrame", () => {})
+  const button = screen.getByRole("button", { name: "Menu" })
+  fireEvent.click(button)
+  expect(glass).toHaveAttribute("data-live")
+  fireEvent.click(button)
+  expect(glass).not.toHaveAttribute("data-live")
+  expect(screen.queryByText("Shop")).toBeNull()
+})
+
+test("menu: an outside press counts when the page stops it, and an action leaves the focus on the button", () => {
+  setMedia(MOBILE, "(prefers-reduced-motion: reduce)")
+  render(<><p onPointerDown={(e) => e.nativeEvent.stopImmediatePropagation()}>Elsewhere</p><GlassMenu label="Menu" items={[{ id: "out", label: "Log out" }]} /></>)
+  const button = screen.getByRole("button", { name: "Menu" })
+  fireEvent.click(button)
+  fireEvent.pointerDown(screen.getByText("Elsewhere"))
+  expect(button).toHaveAttribute("aria-expanded", "false")
+  fireEvent.click(button)
+  fireEvent.click(screen.getByRole("button", { name: "Log out" }))
+  expect(button).toHaveFocus()
+})
+
+test("search: results are outside the form, empty ones close it, and a locked field has no clear button", () => {
+  setMedia(MOBILE, "(prefers-reduced-motion: reduce)")
+  const search = (hits: string[], disabled = false) => (
+    <GlassSearch label="Search" clearLabel="Clear" value="fe" onValueChange={() => {}} disabled={disabled}>{hits.map((hit) => <button key={hit}>{hit}</button>)}</GlassSearch>
+  )
+  const { rerender, container } = render(search(["Fern"]))
+  expect(screen.getByRole("textbox")).toHaveAttribute("name", "q")
+  expect(screen.getByRole("search")).not.toContainElement(screen.getByRole("button", { name: "Fern" }))
+  rerender(search([]))
+  expect(container.querySelector(".mlg-search__results")).toBeNull()
+  rerender(search([], true))
+  expect(screen.queryByRole("button", { name: "Clear" })).toBeNull()
+})
+
+test("search: the panel is never taller than the room above the keyboard", () => {
+  vi.stubGlobal("visualViewport", { offsetTop: 0, height: 300, addEventListener: vi.fn(), removeEventListener: vi.fn() })
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ top: 200 } as DOMRect)
+  const { container } = render(<GlassSearch label="Search" clearLabel="Clear" value="fe" onValueChange={() => {}}><a href="/fern">Fern</a></GlassSearch>)
+  expect(container.querySelector<HTMLElement>(".mlg-search__glass")!.style.getPropertyValue("--mlg-room")).toBe("88px")
+  expect(container.querySelector(".mlg-search")).toHaveAttribute("data-open")
+})
+
+test("search: a keyboard that opens later brings the panel into view, and scrolling measures again", () => {
+  const view = Object.assign(new EventTarget(), { offsetTop: 0, height: 800 })
+  let top = 240
+  vi.stubGlobal("visualViewport", view)
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(() => ({ top }) as DOMRect)
+  const reveal = vi.fn(() => { top = 0 })
+  HTMLElement.prototype.scrollIntoView = reveal
+  const { container } = render(<GlassSearch label="Search" clearLabel="Clear" value="fe" onValueChange={() => {}}><a href="/fern">Fern</a></GlassSearch>)
+  const room = () => container.querySelector<HTMLElement>(".mlg-search__glass")!.style.getPropertyValue("--mlg-room")
+  expect(room()).toBe("548px")
+  expect(reveal).not.toHaveBeenCalled()
+  view.height = 300
+  view.dispatchEvent(new Event("resize")) // the keyboard of another field
+  expect(reveal).not.toHaveBeenCalled()
+  expect(room()).toBe("52px")
+  screen.getByRole("textbox").focus()
+  view.dispatchEvent(new Event("resize"))
+  expect(reveal).toHaveBeenCalledOnce()
+  expect(room()).toBe("288px")
+  top = 50
+  fireEvent.scroll(window)
+  expect(room()).toBe("238px")
+  Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView")
+})
+
+test("motion: the engine runs the steps, and the page's own frames take over when it stops", () => {
+  let frames: (() => void)[] = []
+  vi.stubGlobal("requestAnimationFrame", (f: () => void) => frames.push(f))
+  vi.stubGlobal("cancelAnimationFrame", () => {})
+  const frame = () => { const due = frames; frames = []; due.forEach((f) => f()) }
+  let engineStep: (() => boolean) | undefined
+  const release = vi.fn()
+  driveWith((step) => { engineStep = step; return release })
+  let steps = 0
+  animate(() => ++steps < 4)
+  engineStep!(); frame()
+  engineStep!(); frame()
+  expect(steps).toBe(2) // never twice on one frame
+  frame() // the engine has gone
+  frame()
+  expect(steps).toBe(4)
+  expect(release).toHaveBeenCalled()
+  expect(engineStep!()).toBe(false)
+  expect(steps).toBe(4)
+  driveWith(() => undefined)
 })

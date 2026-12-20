@@ -1,5 +1,6 @@
 import { Fragment, useRef, type ComponentPropsWithRef, type CSSProperties, type KeyboardEvent, type ReactNode } from "react"
 import { GlassSheet, LiquidGlassLayer, LiquidGlassLens, cx, offsetVar } from "../glass"
+import type { Frost } from "./surfaces"
 import { GlassTravelPill } from "./GlassTravelPill"
 
 export type GlassAccountNavItem<T extends string = string> = { value: T; label: ReactNode; icon?: ReactNode; badge?: ReactNode }
@@ -86,7 +87,7 @@ export type GlassTabBarItem = {
   render?: (props: GlassTabBarItemProps, children: ReactNode) => ReactNode
 }
 
-export type GlassTabBarProps = Omit<ComponentPropsWithRef<"nav">, "children"> & {
+export type GlassTabBarProps = Omit<ComponentPropsWithRef<"nav">, "children"> & Frost & {
   items: readonly GlassTabBarItem[]
   activeId: string | null
   "aria-label": string
@@ -101,7 +102,7 @@ const BAR_OPTICS = {
 }
 
 /** A floating bottom navigation of glass, whose selection travels from tab to tab. */
-export function GlassTabBar({ items, activeId, tone = "dark", offset, alwaysVisible, className, style, ...rest }: GlassTabBarProps) {
+export function GlassTabBar({ items, activeId, tone = "dark", offset, alwaysVisible, tint = 0.86, blur = 4, className, style, ...rest }: GlassTabBarProps) {
   return (
     <>
       <GlassSheet />
@@ -112,7 +113,7 @@ export function GlassTabBar({ items, activeId, tone = "dark", offset, alwaysVisi
         className={cx("mlg mlg-tabbar", !alwaysVisible && "mlg-mobile", className)}
         style={{ ...offsetVar(offset), ...style } as CSSProperties}
       >
-        <LiquidGlassLayer material="clear" tint={0.86} blur={4} swell={false} pull={false} optics={BAR_OPTICS[tone]} />
+        <LiquidGlassLayer material="clear" tint={tint} blur={blur} swell={false} pull={false} optics={BAR_OPTICS[tone]} />
         <GlassTravelPill activeKey={activeId} />
         {items.map(({ id, label, icon, activeIcon, href, onClick, badge, render }) => {
           const active = id === activeId

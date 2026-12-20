@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react"
+import { useMemo, useRef, useState, type CSSProperties } from "react"
 import { GlassSheet, LiquidGlassLayer, cx } from "../glass"
+import { animate, elapsed, prefersStill, settled, step, useBrowserLayoutEffect, type Edge } from "../spring"
 
 export type GlassTravelPillProps = {
   /** Change it when another item becomes active; `null` hides the pill. */
@@ -14,22 +15,21 @@ export type GlassTravelPillProps = {
   style?: CSSProperties
 }
 
-type Edge = { at: number; speed: number }
 type Box = { left: number; right: number; top: number; height: number }
 
 // The edge in front is pulled harder than the one behind, so the pill stretches as it leaves
 // and gathers itself again as it lands.
-const LEAD = { stiffness: 420, damping: 32 }
-const TRAIL = { stiffness: 210, damping: 25 }
+// Both are a little underdamped: it lands like a drop, with one small overshoot.
+const LEAD = { stiffness: 360, damping: 26 }
+const TRAIL = { stiffness: 170, damping: 19 }
+/** Stretched glass gets thinner: this share of the stretch, up to `most` of its height. */
+const THIN = { share: 0.2, most: 0.18 }
+/** The pill never comes closer to the bar's ends than this (px): it squashes against them. */
+const END = 3
 // The items lie above the pill: left in its picture, their labels would show twice at its rim.
+// (Browsers without :has() would throw on it inside the engine: there the labels stay in.)
 const ITEMS = ":has(> .mlg-pill) > :not(.mlg-pill, canvas)"
-
-function step(edge: Edge, to: number, { stiffness, damping }: typeof LEAD, dt: number) {
-  edge.speed += (stiffness * (to - edge.at) - damping * edge.speed) * dt
-  edge.at += edge.speed * dt
-}
-
-const useBrowserLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect
+const except = () => (typeof CSS !== "undefined" && CSS.supports?.("selector(:has(a))") ? ITEMS : undefined)
 
 /**
  * The glass selection of a navigation bar. It lies behind the items and travels to the one that
@@ -54,7 +54,7 @@ export function GlassTravelPill({
     const pill = ref.current
     const parent = pill?.parentElement
     if (!pill || !parent) return
-    let frame = 0
+    let stop: (() => void) | null = null
 
     // offset* and not getBoundingClientRect: the bar itself may be scaled.
     const measure = (): Box | null => {
@@ -63,15 +63,19 @@ export function GlassTravelPill({
       return { left: item.offsetLeft, right: item.offsetLeft + item.offsetWidth, top: item.offsetTop, height: item.offsetHeight }
     }
     const draw = (box: Box) => {
-      const { left, right } = edges.current
+      const from = Math.max(edges.current.left.at, Math.min(END, box.left))
+      const to = Math.min(edges.current.right.at, Math.max(parent.clientWidth - END, box.right))
+      const width = Math.max(0, to - from)
+      const stretch = Math.max(0, width / Math.max(1, box.right - box.left) - 1)
+      const height = box.height * (1 - Math.min(THIN.most, stretch * THIN.share))
       pill.style.visibility = "visible"
-      pill.style.height = `${box.height}px`
-      pill.style.width = `${Math.max(0, right.at - left.at)}px`
-      pill.style.transform = `translate(${left.at}px, ${box.top}px)`
+      pill.style.height = `${height}px`
+      pill.style.width = `${width}px`
+      pill.style.transform = `translate(${from}px, ${box.top + (box.height - height) / 2}px)`
       pill.dispatchEvent(new Event("glass-measure"))
     }
     const jump = () => {
-      frame = 0
+      stop = null
       const box = measure()
       placed.current = !!box
       if (!box) {
@@ -87,40 +91,33 @@ export function GlassTravelPill({
       const { left, right } = edges.current
       const forward = box.left >= left.at
       let last = performance.now()
-      const tick = (now: number) => {
-        // Small fixed steps keep the spring stable when a phone drops frames.
-        let rest = Math.min(0.064, Math.max(0, (now - last) / 1000))
+      const tick = () => {
+        const now = performance.now()
+        const dt = elapsed(now, last)
         last = now
-        while (rest > 0) {
-          const dt = Math.min(rest, 1 / 240)
-          step(left, box.left, forward ? TRAIL : LEAD, dt)
-          step(right, box.right, forward ? LEAD : TRAIL, dt)
-          rest -= dt
-        }
-        const still =
-          Math.abs(left.at - box.left) < 0.3 && Math.abs(right.at - box.right) < 0.3 &&
-          Math.abs(left.speed) < 4 && Math.abs(right.speed) < 4
+        step(left, box.left, forward ? TRAIL : LEAD, dt)
+        step(right, box.right, forward ? LEAD : TRAIL, dt)
+        const still = settled(left, box.left) && settled(right, box.right)
         if (still) {
           jump()
           setTravelling(false)
-          return
+          return false
         }
         draw(box)
-        frame = requestAnimationFrame(tick)
+        return true
       }
       setTravelling(true)
-      frame = requestAnimationFrame(tick)
+      stop = animate(tick)
     }
 
-    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
-    if (placed.current && !reduced) travel()
+    if (placed.current && !prefersStill()) travel()
     else jump()
 
     // A resize (rotation, a font that loads) moves the items: follow at once, unless on the way.
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => { if (!frame) jump() })
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => { if (!stop) jump() })
     observer?.observe(parent)
     return () => {
-      cancelAnimationFrame(frame)
+      stop?.()
       observer?.disconnect()
       setTravelling(false)
     }
@@ -130,7 +127,7 @@ export function GlassTravelPill({
     <>
       <GlassSheet />
       <span ref={ref} aria-hidden="true" data-glass-host="" className={cx("mlg-pill", className)} style={style}>
-        <LiquidGlassLayer material="clear" tint={tint} except={ITEMS} live={travelling} swell={false} pull={false} optics={optics} />
+        <LiquidGlassLayer material="clear" tint={tint} except={except()} live={travelling} swell={false} pull={false} optics={optics} />
       </span>
     </>
   )

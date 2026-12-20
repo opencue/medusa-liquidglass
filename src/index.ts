@@ -5,3 +5,6 @@ export { GlassAccountNav, GlassTabBar, type GlassAccountNavItem, type GlassAccou
 export { GlassTravelPill, type GlassTravelPillProps } from "./components/GlassTravelPill"
 export type { GlassLayerProps as LiquidGlassLayerProps, GlassMaterial, GlassOptics } from "./vendor/liquid-glass/glass-layer"
 export type { GlassLensProps as LiquidGlassLensProps } from "./vendor/liquid-glass/glass-lens"
+export { GlassMenu, type GlassMenuItem, type GlassMenuItemProps, type GlassMenuProps } from "./components/GlassMenu"
+export { GlassSearch, type GlassSearchProps } from "./components/GlassSearch"
+export { GlassStepper, type GlassStepperProps } from "./components/GlassStepper"

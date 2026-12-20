@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { createRoot } from "react-dom/client"
+import { Scene } from "./scenes"
 import { GlassAccountNav, GlassButton, GlassCard, GlassCartBar, GlassCheckoutDock, GlassTabBar } from "../src"
 
 const icon = (d: string) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>
@@ -45,4 +46,5 @@ function App() {
     </main>
   )
 }
-createRoot(document.getElementById("root")!).render(<App />)
+const scene = new URLSearchParams(location.search).get("scene")
+createRoot(document.getElementById("root")!).render(scene ? <Scene name={scene} /> : <App />)

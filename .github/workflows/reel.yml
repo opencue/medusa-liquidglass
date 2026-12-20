@@ -1,0 +1,33 @@
+name: README recordings
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ["playground/**", "src/**", ".github/workflows/reel.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        scene: [cart, checkout, tabbar, account, card, menu, search, stepper]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx vite build playground --base ./ --outDir ../demo
+      - uses: opencue/pagereel@main
+        with:
+          config: playground/reel.config.mjs
+          scenes: ${{ matrix.scene }}
+          args: --sheet
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reel-${{ matrix.scene }}
+          path: reel
