@@ -49,7 +49,7 @@ test("server markup has no glass and hydrates without a mismatch", async () => {
   const errors: unknown[] = []
   const mounted = await act(async () => hydrateRoot(root, app, { onRecoverableError: (e) => errors.push(e) }))
   expect(errors).toEqual([])
-  expect(root.querySelector('[data-testid="glass"]')).not.toBeNull()
+  await screen.findAllByTestId("glass") // the engine's chunk has loaded
   await act(async () => mounted.unmount())
   root.remove()
 })
