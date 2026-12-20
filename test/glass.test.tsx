@@ -104,6 +104,21 @@ test("loading blocks presses, on buttons and on links", () => {
   expect(onClick).not.toHaveBeenCalled()
 })
 
+test("asChild fills the child's ref and its own", () => {
+  const own = { current: null }, child = { current: null }
+  const { unmount } = render(<GlassButton asChild ref={own}><a href="/pay" ref={child}>Pay</a></GlassButton>)
+  expect(own.current).toBe(screen.getByRole("link"))
+  expect(child.current).toBe(own.current)
+  unmount()
+  expect([own.current, child.current]).toEqual([null, null])
+})
+
+test("the dock's submit button is never hidden on desktop", () => {
+  setMedia()
+  render(<GlassCheckoutDock><button>Pay</button></GlassCheckoutDock>)
+  expect(screen.getByRole("button").closest(".mlg-mobile")).toBeNull()
+})
+
 test("cart bar shows the total exactly as given; dock reserves its space", () => {
   const { container } = render(<>
     <GlassCartBar label="Összesen" total="12 990 Ft" action={<button>Go</button>} offset={76} />
