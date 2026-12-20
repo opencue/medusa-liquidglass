@@ -1,13 +1,13 @@
 # medusa-liquidglass
 
-Liquid glass for the **mobile** side of a Medusa storefront: cart, checkout, account dashboard and
-bottom navigation. Works with Next.js, TanStack Start or plain Vite. No Tailwind, no CSS import.
+Liquid glass for the **mobile** side of a Medusa storefront: cart, checkout, menu, search,
+account dashboard and bottom navigation. Works with Next.js, TanStack Start or plain Vite. No Tailwind, no CSS import.
 
 - The WebGL engine is a separate chunk, loaded only below 1024 px. Desktop visitors never download it.
 - Visual only: it never calculates prices, calls Medusa or changes your checkout logic.
 - Without WebGL2, or if the chunk fails to load, every component keeps a plain CSS look and still works.
 
-<img src="https://raw.githubusercontent.com/opencue/medusa-liquidglass/main/docs/cart.gif" width="480" alt="The cart bar: the pointer rests on Checkout, presses it and pulls the glass, then the page scrolls behind the bar">
+<img src="https://raw.githubusercontent.com/opencue/medusa-liquidglass/main/docs/cart.webp" width="100%" alt="The cart bar: the pointer rests on Checkout, presses it and pulls the glass, then the page scrolls behind the bar">
 
 ## Install
 
@@ -50,7 +50,7 @@ Shown above. Below 1024 px only: keep your normal checkout button on desktop.
 
 ### Checkout
 
-<img src="https://raw.githubusercontent.com/opencue/medusa-liquidglass/main/docs/checkout.gif" width="480" alt="The checkout dock: the pointer rests on Back, then presses and pulls Pay now">
+<img src="https://raw.githubusercontent.com/opencue/medusa-liquidglass/main/docs/checkout.webp" width="100%" alt="The checkout dock: the pointer rests on Back, then presses and pulls Pay now">
 
 Fixed to the bottom on mobile; on desktop the same buttons are a plain row where you put them.
 
@@ -62,9 +62,9 @@ Fixed to the bottom on mobile; on desktop the same buttons are a plain row where
 
 ### Account
 
-<img src="https://raw.githubusercontent.com/opencue/medusa-liquidglass/main/docs/account-nav.gif" width="480" alt="Account sections: a click sends the highlight to another tab, a drag moves a glass lens over them">
+<img src="https://raw.githubusercontent.com/opencue/medusa-liquidglass/main/docs/account.webp" width="100%" alt="Account sections: a click sends the highlight to another tab, a drag moves a glass lens over them">
 
-<img src="https://raw.githubusercontent.com/opencue/medusa-liquidglass/main/docs/card.png" width="480" alt="A glass card with a name and loyalty points over a coloured background">
+<img src="https://raw.githubusercontent.com/opencue/medusa-liquidglass/main/docs/card.webp" width="100%" alt="A glass card with a name and loyalty points over a coloured background">
 
 ```tsx
 <GlassAccountNav
@@ -78,7 +78,7 @@ Fixed to the bottom on mobile; on desktop the same buttons are a plain row where
 
 ### Bottom navigation
 
-<img src="https://raw.githubusercontent.com/opencue/medusa-liquidglass/main/docs/tabbar.gif" width="480" alt="The tab bar: the glass selection travels from tab to tab">
+<img src="https://raw.githubusercontent.com/opencue/medusa-liquidglass/main/docs/tabbar.webp" width="100%" alt="The tab bar: the glass selection travels from tab to tab">
 
 ```tsx
 <GlassTabBar
@@ -94,7 +94,47 @@ Fixed to the bottom on mobile; on desktop the same buttons are a plain row where
 Have a bar already? Put `<GlassTravelPill activeKey={active} />` in it and mark the active item with
 `data-mlg-active="true"`. The bar needs `data-glass-host` (or `position: relative; isolation: isolate`).
 
+### Menu
+
+<img src="https://raw.githubusercontent.com/opencue/medusa-liquidglass/main/docs/menu.webp" width="100%" alt="A round glass button grows into a menu and gathers itself back into the button">
+
+```tsx
+<GlassMenu
+  label="Menu"
+  title="Menu"
+  activeId={active}
+  items={[
+    { id: "shop", label: "Shop", icon: <Shop />, hint: 128, render: (props, children) => <Link to="/store" {...props}>{children}</Link> },
+    { id: "out", label: "Log out", onClick: logOut },
+  ]}
+/>
+```
+
+Escape, a press outside and choosing an item close it. `align="start"` when the button stands on the left.
+
+### Search
+
+<img src="https://raw.githubusercontent.com/opencue/medusa-liquidglass/main/docs/search.webp" width="100%" alt="A glass search field opens downwards into its results while typing, and closes when emptied">
+
+```tsx
+<GlassSearch label="Search" clearLabel="Clear" placeholder="Search plants" value={query} onValueChange={setQuery} onSearch={openResults}>
+  {hits.length > 0 && hits.map((hit) => <Link key={hit.id} to={hit.url}>{hit.title}</Link>)}
+</GlassSearch>
+```
+
+You do the searching; the glass opens while there are children and closes when there are none.
+
+### Quantity
+
+<img src="https://raw.githubusercontent.com/opencue/medusa-liquidglass/main/docs/stepper.webp" width="100%" alt="Two glass buttons change the quantity of a cart line">
+
+```tsx
+<GlassStepper label="Quantity" decreaseLabel="One less" increaseLabel="One more" value={quantity} onValueChange={setQuantity} max={10} />
+```
+
 ## Theming
+
+Every bar, card, menu and field takes `tint` (0-1, how solid) and `blur` (px).
 
 Set these on any ancestor:
 `--mlg-accent`, `--mlg-accent-ink`, `--mlg-ink`, `--mlg-muted`, `--mlg-surface`, `--mlg-line`,

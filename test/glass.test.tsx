@@ -4,7 +4,7 @@ import { hydrateRoot } from "react-dom/client"
 import { renderToString } from "react-dom/server"
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
 import {
-  GlassAccountNav, GlassButton, GlassCard, GlassCartBar, GlassCheckoutDock, GlassTabBar, LiquidGlassProvider,
+  GlassAccountNav, GlassButton, GlassCard, GlassCartBar, GlassCheckoutDock, GlassMenu, GlassSearch, GlassStepper, GlassTabBar, LiquidGlassProvider,
 } from "../src"
 
 vi.mock("../src/vendor/liquid-glass/glass-layer", () => ({
@@ -191,4 +191,74 @@ test("reduced motion: the pill jumps", () => {
   const { container, rerender } = render(<GlassTabBar aria-label="Main" activeId="home" items={tabs()} />)
   rerender(<GlassTabBar aria-label="Main" activeId="shop" items={tabs()} />)
   expect(container.querySelector<HTMLElement>(".mlg-pill")!.style.transform).toBe("translate(100px, 0px)")
+})
+
+test("menu: opens, closes on Escape with focus back on its button, and on an outside press", async () => {
+  setMedia(MOBILE, "(prefers-reduced-motion: reduce)")
+  const onClick = vi.fn()
+  render(<><button>Elsewhere</button><GlassMenu label="Menu" activeId="shop" items={[
+    { id: "shop", label: "Shop", render: (props, children) => <a href="/shop" data-router {...props}>{children}</a> },
+    { id: "out", label: "Log out", onClick },
+  ]} /></>)
+  const button = screen.getByRole("button", { name: "Menu" })
+  expect(button).toHaveAttribute("aria-expanded", "false")
+  expect(screen.queryByRole("link")).toBeNull()
+  fireEvent.click(button)
+  expect(button).toHaveAttribute("aria-expanded", "true")
+  expect(screen.getByRole("link", { name: "Shop" })).toHaveAttribute("aria-current", "page")
+  fireEvent.keyDown(document, { key: "Escape" })
+  expect(button).toHaveFocus()
+  expect(screen.queryByRole("link")).toBeNull()
+  fireEvent.click(button)
+  fireEvent.pointerDown(screen.getByText("Elsewhere"))
+  expect(button).toHaveAttribute("aria-expanded", "false")
+  fireEvent.click(button)
+  fireEvent.click(screen.getByRole("button", { name: "Log out" }))
+  expect(onClick).toHaveBeenCalledOnce()
+  expect(screen.queryByRole("link")).toBeNull()
+})
+
+test("menu: an animated close also ends without its items", async () => {
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(200)
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(260)
+  const { container } = render(<GlassMenu label="Menu" items={[{ id: "a", label: "Shop", href: "/shop" }]} />)
+  const glass = container.querySelector<HTMLElement>(".mlg-menu__glass")!
+  fireEvent.click(screen.getByRole("button", { name: "Menu" }))
+  await vi.waitFor(() => expect([glass.style.width, glass.style.height]).toEqual(["260px", "200px"]), { timeout: 3000 })
+  fireEvent.click(screen.getByRole("button", { name: "Menu" }))
+  await vi.waitFor(() => expect(screen.queryByText("Shop")).toBeNull(), { timeout: 3000 })
+  expect([glass.style.width, glass.style.height]).toEqual(["48px", "48px"])
+})
+
+test("search: typing, clearing, submitting and results", () => {
+  setMedia(MOBILE, "(prefers-reduced-motion: reduce)")
+  const onSearch = vi.fn()
+  function Search() {
+    const [value, setValue] = useState("")
+    return <GlassSearch label="Search" clearLabel="Clear" name="q" value={value} onValueChange={setValue} onSearch={onSearch}>{value && <a href="/fern">Fern</a>}</GlassSearch>
+  }
+  render(<Search />)
+  const field = screen.getByRole("textbox", { name: "Search" })
+  expect(field).toHaveAttribute("name", "q")
+  expect(screen.queryByRole("button", { name: "Clear" })).toBeNull()
+  fireEvent.change(field, { target: { value: "fern" } })
+  expect(screen.getByRole("link", { name: "Fern" })).toBeInTheDocument()
+  fireEvent.submit(screen.getByRole("search"))
+  expect(onSearch).toHaveBeenCalledWith("fern")
+  fireEvent.click(screen.getByRole("button", { name: "Clear" }))
+  expect(field).toHaveValue("")
+  expect(field).toHaveFocus()
+  expect(screen.queryByRole("link")).toBeNull()
+})
+
+test("stepper stays within its limits", () => {
+  function Quantity() {
+    const [value, setValue] = useState(1)
+    return <GlassStepper label="Quantity" decreaseLabel="Less" increaseLabel="More" value={value} onValueChange={setValue} max={2} />
+  }
+  render(<Quantity />)
+  expect(screen.getByRole("button", { name: "Less" })).toBeDisabled()
+  fireEvent.click(screen.getByRole("button", { name: "More" }))
+  expect(screen.getByRole("group", { name: "Quantity" })).toHaveTextContent("2")
+  expect(screen.getByRole("button", { name: "More" })).toBeDisabled()
 })
