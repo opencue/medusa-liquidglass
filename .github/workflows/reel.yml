@@ -22,7 +22,7 @@ jobs:
           node-version: 22
       - run: npm ci
       - run: npx vite build playground --base ./ --outDir ../demo
-      - uses: opencue/pagereel@feat/recorder
+      - uses: opencue/pagereel@main
         with:
           config: playground/reel.config.mjs
           scenes: ${{ matrix.scene }}

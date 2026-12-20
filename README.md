@@ -158,5 +158,7 @@ movement. With reduced transparency or forced colours the glass does not draw at
 
 ## Credits
 
+The recordings above are made by [pagereel](https://github.com/opencue/pagereel) from the real components (`playground/reel.config.mjs`).
+
 The glass is drawn by [Liquid Glass UI](https://liquidglass.onemorethink.dev) by Bilal Abdullah Gürşen (MIT).
 See [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md). This package: MIT.
