@@ -122,7 +122,8 @@ Escape, a press outside and choosing an item close it. `align="start"` when the 
 </GlassSearch>
 ```
 
-You do the searching; the glass opens while there are children and closes when there are none.
+You do the searching; the glass opens while there are children and closes when there are none. Long results
+scroll inside it, above the on-screen keyboard. Without `onSearch` the field submits to `action` as `q`.
 
 ### Quantity
 

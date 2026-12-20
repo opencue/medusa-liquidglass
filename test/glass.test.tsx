@@ -8,7 +8,7 @@ import {
 } from "../src"
 
 vi.mock("../src/vendor/liquid-glass/glass-layer", () => ({
-  GlassLayer: ({ material }: { material: string }) => <i data-testid="glass" data-material={material} />,
+  GlassLayer: ({ material, live }: { material: string; live?: boolean }) => <i data-testid="glass" data-material={material} data-live={live || undefined} />,
 }))
 vi.mock("../src/vendor/liquid-glass/glass-lens", () => ({ GlassLens: () => <i data-testid="lens" /> }))
 
@@ -261,4 +261,45 @@ test("stepper stays within its limits", () => {
   fireEvent.click(screen.getByRole("button", { name: "More" }))
   expect(screen.getByRole("group", { name: "Quantity" })).toHaveTextContent("2")
   expect(screen.getByRole("button", { name: "More" })).toBeDisabled()
+})
+
+test("menu: closed again before its first frame, it comes to rest", async () => {
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(200)
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(260)
+  render(<GlassMenu label="Menu" items={[{ id: "a", label: "Shop", href: "/shop" }]} />)
+  const glass = await screen.findByTestId("glass")
+  vi.stubGlobal("requestAnimationFrame", () => 1)
+  vi.stubGlobal("cancelAnimationFrame", () => {})
+  const button = screen.getByRole("button", { name: "Menu" })
+  fireEvent.click(button)
+  expect(glass).toHaveAttribute("data-live")
+  fireEvent.click(button)
+  expect(glass).not.toHaveAttribute("data-live")
+  expect(screen.queryByText("Shop")).toBeNull()
+})
+
+test("menu: an outside press counts when the page stops it, and an action leaves the focus on the button", () => {
+  setMedia(MOBILE, "(prefers-reduced-motion: reduce)")
+  render(<><p onPointerDown={(e) => e.nativeEvent.stopImmediatePropagation()}>Elsewhere</p><GlassMenu label="Menu" items={[{ id: "out", label: "Log out" }]} /></>)
+  const button = screen.getByRole("button", { name: "Menu" })
+  fireEvent.click(button)
+  fireEvent.pointerDown(screen.getByText("Elsewhere"))
+  expect(button).toHaveAttribute("aria-expanded", "false")
+  fireEvent.click(button)
+  fireEvent.click(screen.getByRole("button", { name: "Log out" }))
+  expect(button).toHaveFocus()
+})
+
+test("search: results are outside the form, empty ones close it, and a locked field has no clear button", () => {
+  setMedia(MOBILE, "(prefers-reduced-motion: reduce)")
+  const search = (hits: string[], disabled = false) => (
+    <GlassSearch label="Search" clearLabel="Clear" value="fe" onValueChange={() => {}} disabled={disabled}>{hits.map((hit) => <button key={hit}>{hit}</button>)}</GlassSearch>
+  )
+  const { rerender, container } = render(search(["Fern"]))
+  expect(screen.getByRole("textbox")).toHaveAttribute("name", "q")
+  expect(screen.getByRole("search")).not.toContainElement(screen.getByRole("button", { name: "Fern" }))
+  rerender(search([]))
+  expect(container.querySelector(".mlg-search__results")).toBeNull()
+  rerender(search([], true))
+  expect(screen.queryByRole("button", { name: "Clear" })).toBeNull()
 })

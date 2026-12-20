@@ -1,4 +1,4 @@
-import { useRef, useState, type ComponentPropsWithRef, type CSSProperties, type ReactNode } from "react"
+import { Children, useRef, useState, type ComponentPropsWithRef, type CSSProperties, type ReactNode } from "react"
 import { GlassSheet, LiquidGlassLayer, cx } from "../glass"
 import { useGrow } from "../spring"
 import type { Frost } from "./surfaces"
@@ -11,7 +11,7 @@ export type GlassSearchProps = Frost &
     label: string
     /** The accessible name of the button that empties it. */
     clearLabel: string
-    /** Enter, or the search key of a phone's keyboard. Without it the form submits natively to `action`. */
+    /** Enter, or the search key of a phone's keyboard. Without it the form submits natively to `action`, as `name` (default `q`). */
     onSearch?: (value: string) => void
     action?: string
     /** Results. The glass opens downwards to hold them, and closes when there are none. */
@@ -24,9 +24,9 @@ const REST = { height: 52 }
 
 /** A search field of glass that opens into its results. */
 export function GlassSearch({ value, onValueChange, label, clearLabel, onSearch, action, children, tint = 0.8, blur = 6, className, style, onFocus, ...input }: GlassSearchProps) {
-  const host = useRef<HTMLFormElement>(null)
+  const host = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
-  const open = children !== undefined && children !== null && children !== false && children !== ""
+  const open = Children.toArray(children).some((child) => child !== "")
   // The last results stay while the glass closes over them.
   const last = useRef<ReactNode>(null)
   if (open) last.current = children
@@ -41,26 +41,26 @@ export function GlassSearch({ value, onValueChange, label, clearLabel, onSearch,
     <>
       <GlassSheet />
       <div className={cx("mlg mlg-search", className)} style={style}>
-        <form
-          ref={host}
-          role="search"
-          action={action}
-          data-glass-host=""
-          className="mlg-search__glass"
-          onSubmit={(event) => {
-            if (!onSearch) return
-            event.preventDefault()
-            onSearch(value)
-          }}
-        >
+        <div ref={host} data-glass-host="" className="mlg-search__glass">
           <LiquidGlassLayer material="clear" tint={tint} blur={blur} live={moving} pull={false} swell={!open} pulse={focuses} restHeight={REST.height} />
           <div className="mlg-clip">
             <div ref={content} className="mlg-search__content">
-              <div className="mlg-search__row">
+              {/* The results stay outside the form: their buttons are not its submit button. */}
+              <form
+                role="search"
+                action={action}
+                className="mlg-search__row"
+                onSubmit={(event) => {
+                  if (!onSearch) return
+                  event.preventDefault()
+                  onSearch(value)
+                }}
+              >
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16.2 16.2L20.5 20.5" /></svg>
                 <input
                   enterKeyHint="search"
                   autoComplete="off"
+                  name="q"
                   {...input}
                   type="text"
                   aria-label={label}
@@ -71,7 +71,7 @@ export function GlassSearch({ value, onValueChange, label, clearLabel, onSearch,
                     onFocus?.(event)
                   }}
                 />
-                {value && (
+                {value && !input.disabled && !input.readOnly && (
                   <button
                     type="button"
                     className="mlg-search__clear"
@@ -84,11 +84,11 @@ export function GlassSearch({ value, onValueChange, label, clearLabel, onSearch,
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
                   </button>
                 )}
-              </div>
+              </form>
               {last.current !== null && <div className="mlg-search__results" inert={!open}>{open ? children : last.current}</div>}
             </div>
           </div>
-        </form>
+        </div>
       </div>
     </>
   )

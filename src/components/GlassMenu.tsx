@@ -51,19 +51,20 @@ export function GlassMenu({ items, label, title, activeId, align = "end", width 
   useEffect(() => {
     if (!open) return
     const outside = (event: Event) => {
-      if (!root.current?.contains(event.target as Node)) setOpen(false)
+      if (root.current && !event.composedPath().includes(root.current)) setOpen(false)
     }
     const key = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return
       setOpen(false)
       root.current?.querySelector("button")?.focus()
     }
-    document.addEventListener("pointerdown", outside)
-    document.addEventListener("focusin", outside)
+    // While capturing: a page that stops the event further down must not keep the menu open.
+    document.addEventListener("pointerdown", outside, true)
+    document.addEventListener("focusin", outside, true)
     document.addEventListener("keydown", key)
     return () => {
-      document.removeEventListener("pointerdown", outside)
-      document.removeEventListener("focusin", outside)
+      document.removeEventListener("pointerdown", outside, true)
+      document.removeEventListener("focusin", outside, true)
       document.removeEventListener("keydown", key)
     }
   }, [open])
@@ -109,7 +110,17 @@ export function GlassMenu({ items, label, title, activeId, align = "end", width 
                         ) : item.href ? (
                           <a href={item.href} {...props}>{inside}</a>
                         ) : (
-                          <button type="button" {...props}>{inside}</button>
+                          <button
+                            type="button"
+                            {...props}
+                            onClick={() => {
+                              // The item is about to go: leave the focus on the menu's button, for `onClick` to move on.
+                              root.current?.querySelector("button")?.focus()
+                              props.onClick()
+                            }}
+                          >
+                            {inside}
+                          </button>
                         )}
                       </li>
                     )

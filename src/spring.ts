@@ -22,8 +22,13 @@ const WIDE: Spring = { stiffness: 330, damping: 27 }
 const TALL: Spring = { stiffness: 230, damping: 23 }
 const CLOSE: Spring = { stiffness: 420, damping: 40 }
 
+/** Room between the panel and the bottom of what is visible, and the least it ever gets (px). */
+const MARGIN = 12
+const LEAST = 160
+
 /**
  * Grows a glass host to the size of what is inside it, and back to `rest` when it closes.
+ * Sets `--mlg-room` on it: how tall the content may get above the fold or the on-screen keyboard.
  * Returns whether it is moving (the glass must then picture the page on every frame).
  */
 export function useGrow(
@@ -76,11 +81,21 @@ export function useGrow(
     const go = () => {
       if (frame) return
       const to = target()
-      if ((restWidth === undefined || now.width.at === to.width) && now.height.at === to.height) return open ? undefined : closed.current?.()
+      // (Also when it is reversed before its first frame: `finish` ends the movement.)
+      if ((restWidth === undefined || now.width.at === to.width) && now.height.at === to.height) return finish()
       if (prefersStill()) return finish()
       last = performance.now()
       setMoving(true)
       frame = requestAnimationFrame(tick)
+    }
+    const view = window.visualViewport
+    const fit = () => {
+      const bottom = view ? view.offsetTop + view.height : window.innerHeight
+      el.style.setProperty("--mlg-room", `${Math.max(LEAST, Math.floor(bottom - el.getBoundingClientRect().top - MARGIN))}px`)
+    }
+    if (open) {
+      fit()
+      view?.addEventListener("resize", fit)
     }
     go()
     // Results that arrive, or a longer label, change the size while it is open.
@@ -89,6 +104,7 @@ export function useGrow(
     return () => {
       cancelAnimationFrame(frame)
       observer?.disconnect()
+      view?.removeEventListener("resize", fit)
     }
   }, [open, restWidth, restHeight, host, content])
   return moving
