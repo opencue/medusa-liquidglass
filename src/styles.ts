@@ -42,6 +42,6 @@ export const STYLE_CSS = `
 .mlg-tabbar__icon>.mlg-badge{position:absolute;top:-5px;left:calc(100% - 9px)}
 .mlg-pill{position:absolute!important;top:0;left:0;z-index:-1;margin:0;visibility:hidden;pointer-events:none}
 :where(.mlg-pill){border-radius:18px;background:var(--mlg-pill,rgba(255,255,255,.14))}
-@media (min-width:1024px){.mlg-mobile{display:none!important}.mlg-dock--row{position:static;padding:0;border:0;border-radius:0;background:none;-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media (min-width:1024px){.mlg-mobile{display:none!important}.mlg-dock--row{position:relative;z-index:auto;padding:0;border:0;border-radius:0;background:none;-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media (prefers-reduced-motion:reduce){.mlg-tabbar__item{transition:none}.mlg-tabbar__item:active{scale:none}.mlg-spin{animation-duration:2s}}
 `
