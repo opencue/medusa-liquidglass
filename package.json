@@ -1,0 +1,77 @@
+{
+  "name": "medusa-liquidglass",
+  "version": "0.1.0",
+  "description": "Liquid glass effects for the mobile cart, checkout, account and navigation of Medusa storefronts. React 19, no Tailwind needed.",
+  "keywords": [
+    "medusa",
+    "medusajs",
+    "storefront",
+    "liquid-glass",
+    "glassmorphism",
+    "mobile",
+    "checkout",
+    "cart",
+    "react",
+    "webgl"
+  ],
+  "license": "MIT",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./styles.css": "./dist/styles.css"
+  },
+  "files": [
+    "dist",
+    "THIRD_PARTY_NOTICES.md",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "tsup && node scripts/postbuild.mjs",
+    "type-check": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "playground": "vite playground"
+  },
+  "peerDependencies": {
+    "react": ">=19.0.0",
+    "react-dom": ">=19.0.0"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "^6.4.0",
+    "@testing-library/react": "^16.0.0",
+    "@testing-library/user-event": "^14.5.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.0",
+    "jsdom": "^25.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "tsup": "^8.0.0",
+    "typescript": "^5.5.0",
+    "vite": "^5.4.0",
+    "vitest": "^2.1.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/opencue/medusa-liquidglass.git"
+  },
+  "bugs": {
+    "url": "https://github.com/opencue/medusa-liquidglass/issues"
+  },
+  "homepage": "https://github.com/opencue/medusa-liquidglass#readme",
+  "type": "module",
+  "sideEffects": [
+    "*.css"
+  ]
+}

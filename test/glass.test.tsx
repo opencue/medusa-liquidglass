@@ -1,0 +1,179 @@
+import { act, fireEvent, render, screen } from "@testing-library/react"
+import { useState } from "react"
+import { hydrateRoot } from "react-dom/client"
+import { renderToString } from "react-dom/server"
+import { afterEach, beforeEach, expect, test, vi } from "vitest"
+import {
+  GlassAccountNav, GlassButton, GlassCard, GlassCartBar, GlassCheckoutDock, GlassTabBar, LiquidGlassProvider,
+} from "../src"
+
+vi.mock("../src/vendor/liquid-glass/glass-layer", () => ({
+  GlassLayer: ({ material }: { material: string }) => <i data-testid="glass" data-material={material} />,
+}))
+vi.mock("../src/vendor/liquid-glass/glass-lens", () => ({ GlassLens: () => <i data-testid="lens" /> }))
+
+const MOBILE = "(max-width: 1023.98px)"
+let matching: Set<string>
+let listeners: Set<() => void>
+const setMedia = (...queries: string[]) => {
+  matching = new Set(queries)
+  listeners.forEach((notify) => notify())
+}
+const observers: { disconnect: ReturnType<typeof vi.fn> }[] = []
+
+beforeEach(() => {
+  matching = new Set([MOBILE])
+  listeners = new Set()
+  observers.length = 0
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    get matches() { return matching.has(query) },
+    addEventListener: (_: string, fn: () => void) => listeners.add(fn),
+    removeEventListener: (_: string, fn: () => void) => listeners.delete(fn),
+  }))
+  vi.stubGlobal("ResizeObserver", class {
+    observe = vi.fn()
+    disconnect = vi.fn()
+    constructor() { observers.push(this) }
+  })
+})
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
+
+test("server markup has no glass and hydrates without a mismatch", async () => {
+  const app = <div><GlassButton>Pay</GlassButton><GlassTabBar aria-label="Main" activeId="a" items={[{ id: "a", label: "A", icon: "i", href: "/a" }]} /></div>
+  const html = renderToString(app)
+  expect(html).not.toContain("<canvas")
+  expect(html).not.toContain('data-testid="glass"')
+  const root = document.createElement("div")
+  document.body.append(root)
+  root.innerHTML = html
+  const errors: unknown[] = []
+  const mounted = await act(async () => hydrateRoot(root, app, { onRecoverableError: (e) => errors.push(e) }))
+  expect(errors).toEqual([])
+  expect(root.querySelector('[data-testid="glass"]')).not.toBeNull()
+  await act(async () => mounted.unmount())
+  root.remove()
+})
+
+test("draws on mobile, as the host's first child, and stops when the screen grows", async () => {
+  render(<GlassButton>Pay</GlassButton>)
+  const glass = await screen.findByTestId("glass")
+  expect(glass).toHaveAttribute("data-material", "tinted")
+  expect(screen.getByRole("button").firstElementChild).toBe(glass)
+  act(() => setMedia())
+  expect(screen.queryByTestId("glass")).toBeNull()
+  expect(screen.getByRole("button")).toHaveTextContent("Pay")
+})
+
+test.each([
+  ["desktop", []],
+  ["reduced transparency", [MOBILE, "(prefers-reduced-transparency: reduce)"]],
+  ["forced colours", [MOBILE, "(forced-colors: active)"]],
+])("plain look: %s", async (_, queries) => {
+  setMedia(...(queries as string[]))
+  render(<GlassCard>Order</GlassCard>)
+  await act(async () => {})
+  expect(screen.queryByTestId("glass")).toBeNull()
+  expect(screen.getByText("Order")).toBeInTheDocument()
+})
+
+test("the provider can switch the glass off", async () => {
+  render(<LiquidGlassProvider enabled={false}><GlassCard>Order</GlassCard></LiquidGlassProvider>)
+  await act(async () => {})
+  expect(screen.queryByTestId("glass")).toBeNull()
+})
+
+test("asChild keeps the link, its handler and its classes", async () => {
+  const onClick = vi.fn((e) => e.preventDefault())
+  render(<GlassButton asChild className="wide"><a href="/checkout" className="mine" onClick={onClick}>Checkout</a></GlassButton>)
+  await screen.findByTestId("glass")
+  const link = screen.getByRole("link", { name: "Checkout" })
+  expect(link).toHaveAttribute("href", "/checkout")
+  expect(link).toHaveClass("wide", "mine", "mlg-btn")
+  expect(link.firstElementChild).toHaveAttribute("data-testid", "glass")
+  fireEvent.click(link)
+  expect(onClick).toHaveBeenCalledOnce()
+})
+
+test("loading blocks presses, on buttons and on links", () => {
+  const onClick = vi.fn()
+  const { rerender } = render(<GlassButton loading onClick={onClick}>Pay</GlassButton>)
+  fireEvent.click(screen.getByRole("button"))
+  expect(screen.getByRole("button")).toHaveAttribute("aria-busy", "true")
+  rerender(<GlassButton asChild loading onClick={onClick}><a href="/pay">Pay</a></GlassButton>)
+  expect(fireEvent.click(screen.getByRole("link"))).toBe(false)
+  expect(onClick).not.toHaveBeenCalled()
+})
+
+test("cart bar shows the total exactly as given; dock reserves its space", () => {
+  const { container } = render(<>
+    <GlassCartBar label="Összesen" total="12 990 Ft" action={<button>Go</button>} offset={76} />
+    <GlassCheckoutDock summary="Total"><button>Pay</button></GlassCheckoutDock>
+  </>)
+  const bar = screen.getByRole("region", { name: "Összesen" })
+  expect(bar.querySelector(".mlg-cartbar__total")!.textContent).toBe("12 990 Ft")
+  expect(bar.style.getPropertyValue("--mlg-offset")).toBe("76px")
+  expect(container.querySelector("[data-mlg-spacer]")).toHaveAttribute("aria-hidden", "true")
+})
+
+test("account tabs: roving focus and keys", () => {
+  function Account() {
+    const [value, setValue] = useState("orders")
+    return <GlassAccountNav aria-label="Account" value={value} onValueChange={setValue} panelId={(v) => `p-${v}`}
+      items={[{ value: "orders", label: "Orders", badge: 3 }, { value: "addresses", label: "Addresses" }, { value: "profile", label: "Profile" }]} />
+  }
+  render(<Account />)
+  const tab = (name: RegExp) => screen.getByRole("tab", { name })
+  expect(tab(/Orders/)).toHaveAttribute("aria-controls", "p-orders")
+  fireEvent.keyDown(tab(/Orders/), { key: "ArrowLeft" })
+  expect(tab(/Profile/)).toHaveFocus()
+  expect(tab(/Profile/)).toHaveAttribute("aria-selected", "true")
+  expect(tab(/Orders/)).toHaveAttribute("tabindex", "-1")
+  fireEvent.keyDown(tab(/Profile/), { key: "Home" })
+  expect(tab(/Orders/)).toHaveFocus()
+})
+
+const tabs = (cart = 0) => [
+  { id: "home", label: "Home", icon: "h", href: "/" },
+  { id: "shop", label: "Shop", icon: "s", render: (props: any, children: any) => <a href="/shop" data-router {...props}>{children}</a> },
+  { id: "cart", label: "Cart", icon: "c", badge: cart },
+]
+function layout() {
+  // jsdom has no layout: 100 px per item.
+  const at = (el: Element) => ["Home", "Shop", "Cart"].findIndex((name) => el.textContent?.includes(name))
+  vi.spyOn(HTMLElement.prototype, "offsetLeft", "get").mockImplementation(function (this: HTMLElement) { return at(this) * 100 })
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(100)
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(56)
+}
+
+test("tab bar: current page, badge, router link and a pill that travels", async () => {
+  layout()
+  const { container, rerender, unmount } = render(<GlassTabBar aria-label="Main" activeId="home" items={tabs(2)} />)
+  const pill = container.querySelector<HTMLElement>(".mlg-pill")!
+  expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page")
+  expect(screen.getByRole("button", { name: /2.*Cart/ })).toBeInTheDocument()
+  expect(screen.getByRole("link", { name: "Shop" })).toHaveAttribute("data-router")
+  expect(pill.style.transform).toBe("translate(0px, 0px)")
+
+  rerender(<GlassTabBar aria-label="Main" activeId="cart" items={tabs()} />)
+  expect(screen.getByRole("button", { name: "cCart" })).toHaveAttribute("aria-current", "page")
+  const widths: number[] = []
+  await vi.waitFor(() => {
+    widths.push(parseFloat(pill.style.width))
+    expect(pill.style.transform).toBe("translate(200px, 0px)")
+  }, { timeout: 3000, interval: 16 })
+  expect(Math.max(...widths)).toBeGreaterThan(110) // it stretched on the way
+  expect(pill.style.width).toBe("100px")
+
+  rerender(<GlassTabBar aria-label="Main" activeId={null} items={tabs()} />)
+  expect(pill.style.visibility).toBe("hidden")
+  unmount()
+  expect(observers.every((o) => o.disconnect.mock.calls.length > 0)).toBe(true)
+})
+
+test("reduced motion: the pill jumps", () => {
+  layout()
+  setMedia(MOBILE, "(prefers-reduced-motion: reduce)")
+  const { container, rerender } = render(<GlassTabBar aria-label="Main" activeId="home" items={tabs()} />)
+  rerender(<GlassTabBar aria-label="Main" activeId="shop" items={tabs()} />)
+  expect(container.querySelector<HTMLElement>(".mlg-pill")!.style.transform).toBe("translate(100px, 0px)")
+})
