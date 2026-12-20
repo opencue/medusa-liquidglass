@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { GlassSheet, LiquidGlassLayer, cx } from "../glass"
 
 export type GlassTravelPillProps = {
@@ -6,6 +6,10 @@ export type GlassTravelPillProps = {
   activeKey: string | number | null
   /** Finds the active item inside the pill's parent. */
   itemSelector?: string
+  /** Colour of the glass, e.g. your accent. Default white. */
+  tintColor?: string
+  /** How much of that colour covers what lies behind (0-1). */
+  tint?: number
   className?: string
   style?: CSSProperties
 }
@@ -17,7 +21,8 @@ type Box = { left: number; right: number; top: number; height: number }
 // and gathers itself again as it lands.
 const LEAD = { stiffness: 420, damping: 32 }
 const TRAIL = { stiffness: 210, damping: 25 }
-const PILL_OPTICS = { tintColor: "#ffffff", borderColor: "#ffffff", borderAlpha: 0.3, shadow: 0 }
+// The items lie above the pill: left in its picture, their labels would show twice at its rim.
+const ITEMS = ":has(> .mlg-pill) > :not(.mlg-pill, canvas)"
 
 function step(edge: Edge, to: number, { stiffness, damping }: typeof LEAD, dt: number) {
   edge.speed += (stiffness * (to - edge.at) - damping * edge.speed) * dt
@@ -34,6 +39,8 @@ const useBrowserLayoutEffect = typeof window === "undefined" ? useEffect : useLa
 export function GlassTravelPill({
   activeKey,
   itemSelector = '[data-mlg-active="true"]',
+  tintColor = "#ffffff",
+  tint = 0.12,
   className,
   style,
 }: GlassTravelPillProps) {
@@ -41,6 +48,7 @@ export function GlassTravelPill({
   const placed = useRef(false)
   const edges = useRef<{ left: Edge; right: Edge }>({ left: { at: 0, speed: 0 }, right: { at: 0, speed: 0 } })
   const [travelling, setTravelling] = useState(false)
+  const optics = useMemo(() => ({ tintColor, borderColor: "#ffffff", borderAlpha: 0.3, shadow: 0 }), [tintColor])
 
   useBrowserLayoutEffect(() => {
     const pill = ref.current
@@ -122,7 +130,7 @@ export function GlassTravelPill({
     <>
       <GlassSheet />
       <span ref={ref} aria-hidden="true" data-glass-host="" className={cx("mlg-pill", className)} style={style}>
-        <LiquidGlassLayer material="clear" tint={0.16} live={travelling} swell={false} pull={false} optics={PILL_OPTICS} />
+        <LiquidGlassLayer material="clear" tint={tint} except={ITEMS} live={travelling} swell={false} pull={false} optics={optics} />
       </span>
     </>
   )

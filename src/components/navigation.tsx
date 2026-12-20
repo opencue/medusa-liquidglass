@@ -112,7 +112,7 @@ export function GlassTabBar({ items, activeId, tone = "dark", offset, alwaysVisi
         className={cx("mlg mlg-tabbar", !alwaysVisible && "mlg-mobile", className)}
         style={{ ...offsetVar(offset), ...style } as CSSProperties}
       >
-        <LiquidGlassLayer material="clear" tint={0.68} blur={4} swell={false} pull={false} optics={BAR_OPTICS[tone]} />
+        <LiquidGlassLayer material="clear" tint={0.86} blur={4} swell={false} pull={false} optics={BAR_OPTICS[tone]} />
         <GlassTravelPill activeKey={activeId} />
         {items.map(({ id, label, icon, activeIcon, href, onClick, badge, render }) => {
           const active = id === activeId

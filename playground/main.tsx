@@ -21,7 +21,10 @@ function App() {
       {view === "account" && (
         <div style={{ margin: "0 -14px 16px", padding: 14, background: "linear-gradient(120deg,#166534,#eab308 60%,#db2777)" }}>
           <GlassCard tint={0.4}><strong>Anna Example</strong><br />420 points</GlassCard>
-          <div style={{ height: 12 }} />
+        </div>
+      )}
+      {view === "account" && (
+        <div style={{ marginBottom: 16 }}>
           <GlassAccountNav aria-label="Account" value={section} onValueChange={setSection} items={[{ value: "orders", label: "Orders", badge: 2 }, { value: "addresses", label: "Addresses" }, { value: "profile", label: "Profile" }]} />
         </div>
       )}
