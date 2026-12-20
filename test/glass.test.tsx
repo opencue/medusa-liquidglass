@@ -324,6 +324,10 @@ test("search: a keyboard that opens later brings the panel into view, and scroll
   expect(room()).toBe("548px")
   expect(reveal).not.toHaveBeenCalled()
   view.height = 300
+  view.dispatchEvent(new Event("resize")) // the keyboard of another field
+  expect(reveal).not.toHaveBeenCalled()
+  expect(room()).toBe("52px")
+  screen.getByRole("textbox").focus()
   view.dispatchEvent(new Event("resize"))
   expect(reveal).toHaveBeenCalledOnce()
   expect(room()).toBe("288px")

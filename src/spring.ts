@@ -92,14 +92,15 @@ export function useGrow(
     const room = () => Math.floor((view ? view.offsetTop + view.height : window.innerHeight) - el.getBoundingClientRect().top - MARGIN)
     // Never more than there is: what hangs below the fold could not be scrolled into view.
     const fit = () => el.style.setProperty("--mlg-room", `${Math.max(restHeight, room())}px`)
-    // On opening, and whenever the on-screen keyboard comes or goes.
     const place = () => {
       if (room() < LEAST) el.scrollIntoView?.({ block: "start" })
       fit()
     }
+    // The on-screen keyboard came or went: it may be there for another field, which must stay in view.
+    const resized = () => (el.contains(document.activeElement) ? place() : fit())
     if (open) {
       place()
-      view?.addEventListener("resize", place)
+      view?.addEventListener("resize", resized)
       view?.addEventListener("scroll", fit)
       window.addEventListener("scroll", fit, { capture: true, passive: true })
     }
@@ -110,7 +111,7 @@ export function useGrow(
     return () => {
       cancelAnimationFrame(frame)
       observer?.disconnect()
-      view?.removeEventListener("resize", place)
+      view?.removeEventListener("resize", resized)
       view?.removeEventListener("scroll", fit)
       window.removeEventListener("scroll", fit, true)
     }
