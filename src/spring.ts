@@ -22,7 +22,7 @@ const WIDE: Spring = { stiffness: 330, damping: 27 }
 const TALL: Spring = { stiffness: 230, damping: 23 }
 const CLOSE: Spring = { stiffness: 420, damping: 40 }
 
-/** Room between the panel and the bottom of what is visible, and the least it ever gets (px). */
+/** Room between the panel and the bottom of what is visible; with less than `LEAST` the page scrolls to the panel (px). */
 const MARGIN = 12
 const LEAST = 160
 
@@ -89,11 +89,11 @@ export function useGrow(
       frame = requestAnimationFrame(tick)
     }
     const view = window.visualViewport
-    const fit = () => {
-      const bottom = view ? view.offsetTop + view.height : window.innerHeight
-      el.style.setProperty("--mlg-room", `${Math.max(LEAST, Math.floor(bottom - el.getBoundingClientRect().top - MARGIN))}px`)
-    }
+    const room = () => Math.floor((view ? view.offsetTop + view.height : window.innerHeight) - el.getBoundingClientRect().top - MARGIN)
+    // Never more than there is: what hangs below the fold could not be scrolled into view.
+    const fit = () => el.style.setProperty("--mlg-room", `${Math.max(restHeight, room())}px`)
     if (open) {
+      if (room() < LEAST) el.scrollIntoView?.({ block: "start" })
       fit()
       view?.addEventListener("resize", fit)
     }

@@ -32,7 +32,7 @@ export const STYLE_CSS = `
 .mlg-tab>:not(.mlg-tab__pill){position:relative;z-index:20}
 .mlg-clip{position:absolute;inset:0;overflow:hidden;border-radius:inherit}
 .mlg-menu{position:relative;width:48px;height:48px;color:var(--mlg-ink)}
-.mlg-menu[data-open]{z-index:var(--mlg-z)}
+.mlg-menu[data-open],.mlg-search[data-open]{z-index:calc(var(--mlg-z) + 1)}
 .mlg-menu__glass{position:absolute;top:0;width:48px;height:48px;border:1px solid var(--mlg-line);border-radius:24px;background:var(--mlg-surface);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .mlg-menu[data-align=end] .mlg-menu__glass,.mlg-menu[data-align=end] .mlg-menu__button,.mlg-menu[data-align=end] .mlg-menu__content{right:0}
 .mlg-menu[data-align=start] .mlg-menu__glass,.mlg-menu[data-align=start] .mlg-menu__button,.mlg-menu[data-align=start] .mlg-menu__content{left:0}

@@ -303,3 +303,11 @@ test("search: results are outside the form, empty ones close it, and a locked fi
   rerender(search([], true))
   expect(screen.queryByRole("button", { name: "Clear" })).toBeNull()
 })
+
+test("search: the panel is never taller than the room above the keyboard", () => {
+  vi.stubGlobal("visualViewport", { offsetTop: 0, height: 300, addEventListener: vi.fn(), removeEventListener: vi.fn() })
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ top: 200 } as DOMRect)
+  const { container } = render(<GlassSearch label="Search" clearLabel="Clear" value="fe" onValueChange={() => {}}><a href="/fern">Fern</a></GlassSearch>)
+  expect(container.querySelector<HTMLElement>(".mlg-search__glass")!.style.getPropertyValue("--mlg-room")).toBe("88px")
+  expect(container.querySelector(".mlg-search")).toHaveAttribute("data-open")
+})

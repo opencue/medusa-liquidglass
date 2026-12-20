@@ -40,7 +40,7 @@ export function GlassSearch({ value, onValueChange, label, clearLabel, onSearch,
   return (
     <>
       <GlassSheet />
-      <div className={cx("mlg mlg-search", className)} style={style}>
+      <div className={cx("mlg mlg-search", className)} style={style} data-open={open || undefined}>
         <div ref={host} data-glass-host="" className="mlg-search__glass">
           <LiquidGlassLayer material="clear" tint={tint} blur={blur} live={moving} pull={false} swell={!open} pulse={focuses} restHeight={REST.height} />
           <div className="mlg-clip">
