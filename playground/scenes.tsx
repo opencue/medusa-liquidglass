@@ -19,8 +19,8 @@ html,body{margin:0;background:#000;color-scheme:dark}
 #root{width:2600px;height:100vh}
 body{width:2600px;height:100vh;overflow-y:hidden;font-family:Geist,Inter,system-ui,sans-serif}
 .grid{position:fixed;inset:0;background-image:linear-gradient(to right,rgba(255,255,255,.09) 1px,transparent 1px),linear-gradient(to bottom,rgba(255,255,255,.09) 1px,transparent 1px);background-size:56px 56px;background-position:-1px -1px}
-.light{position:fixed;left:0;right:0;top:0;bottom:0;background-image:radial-gradient(circle 150px at 24% 54%,rgba(0,112,243,.75),rgba(0,112,243,0)),radial-gradient(circle 150px at 52% 44%,rgba(121,40,202,.7),rgba(121,40,202,0)),radial-gradient(circle 150px at 78% 56%,rgba(255,0,128,.65),rgba(255,0,128,0))}
-.words{position:absolute;left:0;top:50%;margin-top:-74px;font-size:124px;line-height:148px;font-weight:700;letter-spacing:-7px;white-space:nowrap;color:#d4d4d8}
+.light{position:fixed;left:0;right:0;top:0;bottom:0;background-image:radial-gradient(circle 150px at 24% 54%,rgba(0,112,243,.42),rgba(0,112,243,0)),radial-gradient(circle 150px at 52% 44%,rgba(121,40,202,.38),rgba(121,40,202,0)),radial-gradient(circle 150px at 78% 56%,rgba(255,0,128,.34),rgba(255,0,128,0))}
+.words{position:absolute;left:0;top:50%;margin-top:-74px;font-size:124px;line-height:148px;font-weight:700;letter-spacing:-7px;white-space:nowrap;color:#ededed}
 `
 
 export function Scene({ name }: { name: string }) {
@@ -67,7 +67,7 @@ export function Scene({ name }: { name: string }) {
     )],
     card: ["420 points. 420 points. 420 points.", (
       <div style={{ position: "fixed", left: 120, right: 120, top: 76 }}>
-        <GlassCard tint={0.3} blur={1} style={{ padding: "24px 26px" }}>
+        <GlassCard tint={0.5} blur={2} style={{ padding: "24px 26px" }}>
           <strong style={{ fontSize: 19 }}>Anna Example</strong>
           <div style={{ marginTop: 6, color: "#d4d4d8" }}>420 points · Gold member</div>
         </GlassCard>
