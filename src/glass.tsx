@@ -56,14 +56,22 @@ export function useLiquidGlass(): boolean {
 // The engine is its own chunk: desktop visitors never download it. A chunk that fails to
 // load (offline, a new deploy) leaves the plain CSS look, never an error on a checkout page.
 const Nothing = () => null
+/** iOS 15 has WebGL2 but no `roundRect()`, which the engine draws with: it keeps the plain look. */
+const drawable = () => typeof CanvasRenderingContext2D === "undefined" || "roundRect" in CanvasRenderingContext2D.prototype
+const load = async <M,>(part: Promise<M>): Promise<M> => {
+  if (!drawable()) throw new Error("no roundRect")
+  const [module, { calmPressLight }] = await Promise.all([part, import("./tune")])
+  calmPressLight()
+  return module
+}
 const Layer = lazy(() =>
-  import("./vendor/liquid-glass/glass-layer").then(
+  load(import("./vendor/liquid-glass/glass-layer")).then(
     (m) => ({ default: m.GlassLayer as ComponentType<GlassLayerProps> }),
     () => ({ default: Nothing as ComponentType<GlassLayerProps> }),
   ),
 )
 const Lens = lazy(() =>
-  import("./vendor/liquid-glass/glass-lens").then(
+  load(import("./vendor/liquid-glass/glass-lens")).then(
     (m) => ({ default: m.GlassLens as ComponentType<GlassLensProps> }),
     () => ({ default: Nothing as ComponentType<GlassLensProps> }),
   ),

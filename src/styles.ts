@@ -8,6 +8,7 @@ export const STYLE_CSS = `
 .mlg-btn--primary{background:var(--mlg-accent);color:var(--mlg-accent-ink)}
 .mlg-btn--clear{background:var(--mlg-surface);color:var(--mlg-ink);border-color:var(--mlg-line);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 .mlg-btn:disabled,.mlg-btn[aria-disabled=true]{cursor:not-allowed;opacity:.55}
+.mlg-btn[aria-disabled=true]{pointer-events:none}
 .mlg-btn:focus-visible,.mlg-tab:focus-visible,.mlg-tabbar__item:focus-visible{outline:3px solid var(--mlg-focus);outline-offset:2px}
 .mlg-spin{width:16px;height:16px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;animation:mlg-spin .8s linear infinite}
 @keyframes mlg-spin{to{transform:rotate(1turn)}}
@@ -41,6 +42,6 @@ export const STYLE_CSS = `
 .mlg-tabbar__icon>.mlg-badge{position:absolute;top:-5px;left:calc(100% - 9px)}
 .mlg-pill{position:absolute!important;top:0;left:0;z-index:-1;margin:0;visibility:hidden;pointer-events:none}
 :where(.mlg-pill){border-radius:18px;background:var(--mlg-pill,rgba(255,255,255,.14))}
-@media (min-width:1024px){.mlg-mobile{display:none!important}}
+@media (min-width:1024px){.mlg-mobile{display:none!important}.mlg-dock--row{position:relative;z-index:auto;padding:0;border:0;border-radius:0;background:none;-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media (prefers-reduced-motion:reduce){.mlg-tabbar__item{transition:none}.mlg-tabbar__item:active{scale:none}.mlg-spin{animation-duration:2s}}
 `

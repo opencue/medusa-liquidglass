@@ -1,4 +1,4 @@
-import { Children, cloneElement, isValidElement, type ComponentPropsWithRef, type MouseEvent, type ReactElement, type ReactNode } from "react"
+import { Children, cloneElement, isValidElement, useMemo, type ComponentPropsWithRef, type MouseEvent, type ReactElement, type ReactNode, type Ref } from "react"
 import { GlassSheet, LiquidGlassLayer, cx } from "../glass"
 
 export type GlassButtonProps = {
@@ -8,11 +8,31 @@ export type GlassButtonProps = {
   loading?: boolean
   /** Put the glass on the single child (a router `<Link>`) instead of a `<button>`. */
   asChild?: boolean
-} & ComponentPropsWithRef<"button">
+  /** The button, or with `asChild` the child's element. */
+  ref?: Ref<any>
+} & Omit<ComponentPropsWithRef<"button">, "ref">
+
+/** One ref that fills both: the child's own must survive being wrapped. */
+const both = (a: Ref<any> | undefined, b: Ref<any> | undefined): Ref<any> | undefined => {
+  if (!a || !b) return a ?? b
+  return (node: unknown) => {
+    const undo = [a, b].map((ref) => {
+      if (typeof ref !== "function") {
+        ref.current = node
+        return () => { ref.current = null }
+      }
+      const cleanup = ref(node)
+      return typeof cleanup === "function" ? cleanup : () => { ref(null) }
+    })
+    return () => undo.forEach((run) => run())
+  }
+}
 
 export function GlassButton({ variant = "primary", loading = false, asChild = false, className, children, disabled, type = "button", ...rest }: GlassButtonProps) {
   const classes = cx("mlg mlg-btn", `mlg-btn--${variant}`, className)
   const off = disabled || loading
+  const childRef = asChild && isValidElement<{ ref?: Ref<any> }>(children) ? children.props.ref : undefined
+  const merged = useMemo(() => both(childRef, rest.ref), [childRef, rest.ref])
   const inside = (label: ReactNode) => (
     <>
       <LiquidGlassLayer material={variant === "primary" ? "tinted" : "clear"} swell={!off} pull={!off} />
@@ -32,6 +52,7 @@ export function GlassButton({ variant = "primary", loading = false, asChild = fa
           link,
           {
             ...others,
+            ref: merged,
             "data-glass-host": "",
             className: cx(classes, link.props.className),
             style: { ...style, ...link.props.style },

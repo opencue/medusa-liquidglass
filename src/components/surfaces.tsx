@@ -64,22 +64,25 @@ export type GlassCheckoutDockProps = Div & {
   summary?: ReactNode
   /** A back button beside the main one. */
   back?: ReactNode
-  alwaysVisible?: boolean
+  /** Keep it fixed to the bottom on screens of 1024 px and wider too. Default: a plain row in the form there. */
+  alwaysFixed?: boolean
 }
 
-/** The fixed bottom dock of a checkout step, with a spacer so it never covers the form. */
-export function GlassCheckoutDock({ summary, back, alwaysVisible, className, children, ...rest }: GlassCheckoutDockProps) {
-  const mobile = !alwaysVisible && "mlg-mobile"
+/**
+ * The fixed bottom dock of a checkout step, with a spacer so it never covers the form. It holds the
+ * only submit button, so on desktop it is not hidden: it becomes a plain row where it stands.
+ */
+export function GlassCheckoutDock({ summary, back, alwaysFixed, className, children, ...rest }: GlassCheckoutDockProps) {
   return (
     <>
       <GlassSheet />
       <div
         aria-hidden="true"
         data-mlg-spacer=""
-        className={cx(mobile)}
+        className={cx(!alwaysFixed && "mlg-mobile")}
         style={{ height: `calc(${summary ? 104 : 76}px + env(safe-area-inset-bottom, 0px))` }}
       />
-      <div {...rest} data-glass-host="" className={cx("mlg mlg-dock", mobile, className)}>
+      <div {...rest} data-glass-host="" className={cx("mlg mlg-dock", !alwaysFixed && "mlg-dock--row", className)}>
         <LiquidGlassLayer material="clear" tint={0.78} blur={4} swell={false} pull={false} />
         {summary && <div className="mlg-dock__summary">{summary}</div>}
         <div className="mlg-dock__row">

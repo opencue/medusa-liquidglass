@@ -49,7 +49,7 @@ test("server markup has no glass and hydrates without a mismatch", async () => {
   const errors: unknown[] = []
   const mounted = await act(async () => hydrateRoot(root, app, { onRecoverableError: (e) => errors.push(e) }))
   expect(errors).toEqual([])
-  expect(root.querySelector('[data-testid="glass"]')).not.toBeNull()
+  await screen.findAllByTestId("glass") // the engine's chunk has loaded
   await act(async () => mounted.unmount())
   root.remove()
 })
@@ -102,6 +102,21 @@ test("loading blocks presses, on buttons and on links", () => {
   rerender(<GlassButton asChild loading onClick={onClick}><a href="/pay">Pay</a></GlassButton>)
   expect(fireEvent.click(screen.getByRole("link"))).toBe(false)
   expect(onClick).not.toHaveBeenCalled()
+})
+
+test("asChild fills the child's ref and its own", () => {
+  const own = { current: null }, child = { current: null }
+  const { unmount } = render(<GlassButton asChild ref={own}><a href="/pay" ref={child}>Pay</a></GlassButton>)
+  expect(own.current).toBe(screen.getByRole("link"))
+  expect(child.current).toBe(own.current)
+  unmount()
+  expect([own.current, child.current]).toEqual([null, null])
+})
+
+test("the dock's submit button is never hidden on desktop", () => {
+  setMedia()
+  render(<GlassCheckoutDock><button>Pay</button></GlassCheckoutDock>)
+  expect(screen.getByRole("button").closest(".mlg-mobile")).toBeNull()
 })
 
 test("cart bar shows the total exactly as given; dock reserves its space", () => {
